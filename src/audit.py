@@ -12,11 +12,13 @@ def load_data(raw_dir: Path = Path("data/raw")) -> tuple[pd.DataFrame, pd.DataFr
     return orders, teams
 
 
-def run_audit() -> None:
-    """Run the POS order audit pipeline."""
+def run_audit() -> pd.DataFrame:
     orders, teams = load_data()
-    print(f"Loaded {len(orders)} orders and {len(teams)} teams.")
-    # TODO: Implement data cleaning, revenue calculation, and team merge/audit logic.
+    merged = orders.merge(teams, left_on="team_code", right_on="team", how="left")
+    merged["revenue"] = merged["qty"] * merged["unit_price"].fillna(0)
+    merged["bonus_amount"] = merged["revenue"] * merged["bonus_rate"].fillna(0)
+    print("Team revenue:\n", merged.groupby("team_code")["revenue"].sum())
+    return merged
 
 
 if __name__ == "__main__":
