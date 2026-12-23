@@ -12,11 +12,30 @@ def load_data(raw_dir: Path = Path("data/raw")) -> tuple[pd.DataFrame, pd.DataFr
     return orders, teams
 
 
-def run_audit() -> None:
-    """Run the POS order audit pipeline."""
+def run_audit() -> pd.DataFrame:
     orders, teams = load_data()
-    print(f"Loaded {len(orders)} orders and {len(teams)} teams.")
-    # TODO: Implement data cleaning, revenue calculation, and team merge/audit logic.
+
+    # 1. Remove duplicate order_id rows (keep first occurrence)
+    orders = orders.drop_duplicates(subset=["order_id"], keep="first").copy()
+
+    # 2. Handle missing values explicitly
+    orders["age"] = orders["age"].fillna(orders["age"].median())
+    orders["unit_price"] = orders["unit_price"].fillna(0)
+
+    # 3. Compute revenue
+    orders["revenue"] = orders["qty"] * orders["unit_price"]
+
+    # 4. Left-merge teams and drop duplicate join key
+    merged = orders.merge(teams, left_on="team_code", right_on="team", how="left")
+    merged = merged.drop(columns=["team"])
+
+    # 5. Quick audit checks
+    print("Shape:", merged.shape)
+    print("Columns:", list(merged.columns))
+    print("Nulls:\n", merged.isnull().sum())
+
+    return merged
+
 
 
 if __name__ == "__main__":
